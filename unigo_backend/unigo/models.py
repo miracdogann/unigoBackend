@@ -2,11 +2,28 @@ from django.db import models
 from django.utils import timezone
 from django.contrib.contenttypes.models import ContentType
 from django.contrib.contenttypes.fields import GenericForeignKey
+from django.contrib.auth.models import AbstractBaseUser, BaseUserManager
 
 # -------------------
 # User Tablosu
 # -------------------
-class User(models.Model):
+class UserManager(BaseUserManager):
+    def create_user(self, email, password, full_name, **extra_fields):
+        if not email:
+            raise ValueError('E-posta alanı zorunludur')
+        email = self.normalize_email(email)
+        user = self.model(email=email, full_name=full_name, **extra_fields)
+        user.set_password(password)
+        user.save(using=self._db)
+        return user
+
+    def create_superuser(self, email, password, full_name, **extra_fields):
+        extra_fields.setdefault('role', 'admin')
+        extra_fields.setdefault('status', 'active')
+        extra_fields.setdefault('isVerified', True)
+        return self.create_user(email, password, full_name, **extra_fields)
+
+class User(AbstractBaseUser):
     ROLE_CHOICES = (
         ('student', 'Student'),
         ('normal', 'Normal User'),
@@ -17,10 +34,9 @@ class User(models.Model):
         ('inactive', 'Inactive'),
         ('banned', 'Banned'),
     )
-
+    full_name = models.CharField(max_length=150)
     email = models.EmailField(unique=True)
     phone_number = models.CharField(max_length=20, blank=True, null=True)
-    password = models.CharField(max_length=128)
     bio = models.TextField(blank=True, null=True)
     university = models.CharField(max_length=150, blank=True, null=True)
     campus = models.CharField(max_length=150, blank=True, null=True)
@@ -31,9 +47,13 @@ class User(models.Model):
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='active')
     createdAt = models.DateTimeField(default=timezone.now)
 
+    objects = UserManager()
+
+    USERNAME_FIELD = 'email'
+    REQUIRED_FIELDS = ['full_name']
+
     def __str__(self):
         return self.email
-
 
 # -------------------
 # Club Tablosu
